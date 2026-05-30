@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Management System</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    margin:20px;
+    background:#f4f4f4;
+}
+
+.container{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    margin-bottom:20px;
+}
+
+input,select,button{
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border:1px solid #ccc;
+    border-radius:5px;
+}
+
+button{
+    background:#007bff;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#0056b3;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+table,th,td{
+    border:1px solid #ccc;
+}
+
+th,td{
+    padding:10px;
+    text-align:center;
+}
+
+#reportCard{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+}
+</style>
+
+</head>
+<body>
+
+<h1>Student Management System</h1>
+
+<div class="container">
+
+    <h2>Add Student</h2>
+
+    <input type="text" id="name" placeholder="Student Name">
+
+    <select id="course">
+        <option value="">Select Course</option>
+        <option value="Mathematics">Mathematics</option>
+        <option value="Physics">Physics</option>
+        <option value="Chemistry">Chemistry</option>
+        <option value="Computer Science">Computer Science</option>
+        <option value="Biology">Biology</option>
+    </select>
+
+    <input type="number" id="marks" placeholder="Marks">
+
+    <input type="number" id="attendance" placeholder="Attendance %">
+
+    <button onclick="addStudent()">
+        Add Student
+    </button>
+
+</div>
+
+<div class="container" id="recordsSection" style="display:none;">
+
+    <h2>Student Records</h2>
+
+    <button onclick="loadStudents()">
+        Load Students
+    </button>
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Course</th>
+                <th>Marks</th>
+                <th>Attendance</th>
+                <th>Grade</th>
+                <th>Result</th>
+            </tr>
+        </thead>
+
+        <tbody id="studentTable"></tbody>
+
+    </table>
+
+</div>
+
+<div class="container" id="reportSection" style="display:none;">
+
+    <h2>Generate Report Card</h2>
+
+    <input type="text" id="reportId" placeholder="Enter Student ID">
+
+    <button onclick="generateReport()">
+        Generate Report
+    </button>
+
+    <div id="reportCard"></div>
+
+</div>
+
+<script>
+
+async function addStudent(){
+
+    const name = document.getElementById("name").value;
+    const course = document.getElementById("course").value;
+    const marks = Number(document.getElementById("marks").value);
+    const attendance = Number(document.getElementById("attendance").value);
+
+    let grade = "Fail";
+    let result = "Fail";
+
+    if(marks >= 90){
+        grade = "A+";
+        result = "Pass";
+    }
+    else if(marks >= 80){
+        grade = "A";
+        result ="Pass";
+    }
+    else if(marks >= 60){
+        grade = "B";
+        result = "Pass";
+    }
+    else if(marks >= 40){
+        grade = "C";
+        result = "Pass";
+    }
+
+    try{
+
+        const response = await fetch("http://localhost:5000/addStudent",{
+
+            method:"POST",
+
+            headers:{
+                "Content-Type":"application/json"
+            },
+
+            body:JSON.stringify({
+                name,
+                course,
+                marks,
+                attendance,
+                grade,
+                result
+            })
+
+        });
+
+        const data = await response.json();
+
+        alert(data.message || "Student Added Successfully");
+
+        if(attendance < 75){
+
+            alert("⚠ Warning: Attendance is below 75%");
+
+        }
+
+        loadStudents();
+
+        document.getElementById("recordsSection").style.display = "block";
+
+        document.getElementById("reportSection").style.display = "block";
+
+    }
+    catch(error){
+
+        console.error(error);
+
+        alert("Error adding student");
+
+    }
+
+}
+
+
+
+async function loadStudents(){
+
+    try{
+
+        const response = await fetch("http://localhost:5000/students");
+
+        const students = await response.json();
+
+        let table = "";
+
+        students.forEach(student => {
+
+            table += `
+            <tr>
+                <td>${student._id}</td>
+                <td>${student.name}</td>
+                <td>${student.course}</td>
+                <td>${student.marks}</td>
+                <td>${student.attendance}%</td>
+                <td>${student.grade}</td>
+                <td>${student.result}</td>
+            </tr>
+            `;
+
+        });
+
+        document.getElementById("studentTable").innerHTML = table;
+
+    }
+    catch(error){
+
+        console.error(error);
+
+        alert("Cannot load students");
+
+    }
+
+}
+
+
+
+async function loadStatistics(){
+
+    try{
+
+        const response =
+        await fetch("http://localhost:5000/statistics");
+
+        const data = await response.json();
+
+        document.getElementById("statistics").innerHTML = `
+
+            <h3>Statistics</h3>
+
+            <p><strong>Passed Students:</strong> ${data.passed}</p>
+
+            <p><strong>Failed Students:</strong> ${data.failed}</p>
+
+        `;
+
+    }
+    catch(error){
+
+        console.error(error);
+
+        alert("Cannot load statistics");
+
+    }
+
+}
+
+
+
+async function generateReport(){
+
+    const id = document.getElementById("reportId").value;
+
+    try{
+
+        const response = await fetch(
+            `http://localhost:5000/report/${id}`
+        );
+
+        const data = await response.json();
+
+        const reportDiv =
+        document.getElementById("reportCard");
+
+        if(data.message){
+
+            reportDiv.innerHTML =
+            "<h3>Student Not Found</h3>";
+
+            return;
+        }
+
+        reportDiv.innerHTML = `
+
+            <h2>Student Report Card</h2>
+
+            <p><strong>ID:</strong> ${data._id}</p>
+
+            <p><strong>Name:</strong> ${data.name}</p>
+
+            <p><strong>Course:</strong> ${data.course}</p>
+
+            <p><strong>Marks:</strong> ${data.marks}</p>
+
+            <p><strong>Attendance:</strong> ${data.attendance}%</p>
+
+            <p><strong>Grade:</strong> ${data.grade}</p>
+
+            <p><strong>Result:</strong> ${data.result}</p>
+
+        `;
+
+    }
+    catch(error){
+
+        console.error(error);
+
+        alert("Cannot generate report");
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
